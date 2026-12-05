@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JAMIE: THE ADVENTURE OF US</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f9dce9;color:#58344a;font-family:system-ui,sans-serif}
+main{max-width:760px;margin:auto;display:grid;gap:12px}.top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.small{font-size:12px;color:#96627d}.screen{border:2px solid #d982aa;border-radius:14px;overflow:hidden;background:#f5c1d8}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated;touch-action:none}
+.panel{background:#fff0f6;border:1px solid #e9a9c5;border-radius:13px;padding:15px;display:grid;gap:10px}
+button{border:0;border-radius:10px;padding:12px;font-weight:750;font-size:14px;cursor:pointer;touch-action:none}
+.primary{background:#d85d96;color:white}.secondary{background:#ffe0ed;color:#783e5c;border:1px solid #e9a9c5}
+input{width:100%;padding:12px;border:1px solid #dfa0bc;border-radius:9px;font-size:16px}
+.controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+h1{font-size:19px;margin:0}.muted{color:#96627d;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div><div class="small">A PINK PIXEL ADVENTURE</div><h1>JAMIE: THE ADVENTURE OF US</h1></div><strong id="world">WORLD 1 / 5</strong></div>
+ <div class="screen"><canvas id="gamecanvas" width="640" height="340"></canvas></div>
+ <div class="top"><b id="scene-name">The Beginning</b><span id="hearts" class="muted">Hearts: 0/3</span></div>
+ <section id="game-panel" class="panel">
+  <div class="small">A LITTLE ADVENTURE THROUGH YOUR MEMORIES</div>
+  <h2 style="margin:0">Ready, Jamie?</h2>
+  <p style="margin:0">Jump across the platforms, collect three hearts and reach the exit to unlock each memory.</p>
+  <button class="primary" id="start-game">START ADVENTURE ♥</button>
+ </section>
+ <div class="controls"><button class="secondary" id="move-left">← LEFT</button><button class="secondary" id="jump-btn">↑ JUMP</button><button class="secondary" id="move-right">RIGHT →</button></div>
+ <p class="muted" style="text-align:center;margin:0">Keyboard: ← → to move · Space or ↑ to jump. Mobile: press and hold the buttons.</p>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),canvas=$('gamecanvas'),ctx=canvas.getContext('2d');
+const levels=[
+{name:'The Movie',type:'movie',q:'Which movie started our relationship journey?',hint:'A romantic comedy…',answers:['10 things i hate about u','10 things i hate about you'],success:'And that’s where it all began.'},
+{name:'The Bus',type:'bus',q:'What was the first song u sent me that u thought reminded u of me?',hint:'Hint: Beatles',answers:['and i love her'],success:'Our very own little soundtrack.'},
+{name:'Krsko',type:'lift',q:'Where did we celebrate your bday together?',hint:'Think of the place!',answers:['krsko'],success:'One more memory added to the collection.'},
+{name:'A Little Question',type:'heart',q:'Your favourite thing about me?',hint:'There is no wrong answer. Write whatever comes to mind.',answers:null,success:'I hope you know there are a million things to love.'},
+{name:'The Alien',type:'alien',q:'What was I in the first roleplay we did before being love birds?',hint:'Not from this planet…',answers:['alien'],success:'Who knew an alien would become part of this story?'}
+];
+const platforms=[{x:0,y:315,w:640,h:25},{x:105,y:267,w:115,h:13},{x:265,y:215,w:115,h:13},{x:430,y:267,w:115,h:13}];
+let level=0,mode='intro',collected=0,player={},hearts=[],keys={},touch={left:false,right:false},raf=0;
+const exit={x:590,y:255,w:30,h:60};
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function txt(s,x,y,size=18,c='#713d5c'){ctx.fillStyle=c;ctx.font=`bold ${size}px monospace`;ctx.fillText(s,x,y)}
+function drawBoy(x,y){
+rect(x+9,y,14,5,'#382435');rect(x+6,y+4,20,6,'#382435');
+rect(x+6,y+8,5,22,'#382435');rect(x+21,y+8,5,22,'#382435');
+rect(x+11,y+6,11,13,'#f2c3a9');rect(x+10,y+5,14,4,'#382435');
+rect(x+13,y+11,2,2,'#30212c');rect(x+19,y+11,2,2,'#30212c');
+rect(x+7,y+19,19,16,'#59364f');rect(x+11,y+19,11,4,'#81536f');
+rect(x+14,y+22,5,7,'#39283c');rect(x+15,y+27,3,5,'#e8b5d0');
+rect(x+3,y+20,5,13,'#59364f');rect(x+25,y+20,5,13,'#59364f');
+rect(x+9,y+35,7,11,'#526b9a');rect(x+18,y+35,7,11,'#526b9a');
+rect(x+7,y+45,9,3,'#fff0f6');rect(x+18,y+45,9,3,'#fff0f6');
+}
+function drawAlien(x,y){
+rect(x+13,y,4,7,'#397e70');rect(x+10,y+5,10,3,'#397e70');
+rect(x+5,y+10,20,17,'#75c9a5');rect(x+2,y+14,4,9,'#75c9a5');rect(x+24,y+14,4,9,'#75c9a5');
+rect(x+8,y+14,5,6,'#fff5fa');rect(x+18,y+14,5,6,'#fff5fa');
+rect(x+10,y+15,3,4,'#293c54');rect(x+19,y+15,3,4,'#293c54');
+rect(x+11,y+24,8,3,'#397e70');rect(x+8,y+27,5,8,'#75c9a5');rect(x+18,y+27,5,8,'#75c9a5');
+rect(x+5,y+34,9,3,'#397e70');rect(x+17,y+34,9,3,'#397e70');
+}
+function background(){
+const t=levels[level].type,skies={movie:'#edb2cc',bus:'#f5c7d8',lift:'#e8b2cc',heart:'#f7c8dc',alien:'#dba8d0'};
+rect(0,0,640,340,skies[t]);
+for(let i=0;i<40;i++)rect((i*83)%640,(i*47)%245,3,3,i%2?'#fff0f6':'#d878a4');
+if(t==='movie'){rect(60,35,520,160,'#b85f8b');rect(75,50,490,130,'#57374e');txt('A STORY BEGINS…',165,120,26,'#fff0f6')}
+if(t==='bus'){rect(60,50,520,145,'#e9ba42');rect(85,70,470,80,'#a6d3d8');for(let x=105;x<520;x+=95)rect(x,80,65,60,'#d9f0ef');txt('THE LAST SEAT',220,43,20,'#71445d')}
+if(t==='lift'){rect(90,25,460,275,'#b65f8a');rect(125,40,390,260,'#f0c4d7');rect(315,45,5,250,'#b36d91');txt('FLOOR 03',265,35,18,'#75445f')}
+if(t==='heart'){rect(65,40,510,210,'#e6a9c5');txt('A MEMORY MADE OF LITTLE THINGS',78,32,17,'#75445f')}
+if(t==='alien'){rect(0,0,640,270,'#dba8d0');txt('HELLO, EARTHLING!',180,35,22,'#fff0f6')}
+rect(0,315,640,25,'#a65380');
+}
+function draw(){
+ctx.clearRect(0,0,640,340);background();
+platforms.slice(1).forEach(p=>{rect(p.x,p.y,p.w,p.h,'#b65f8a');rect(p.x,p.y,p.w,4,'#fff0f6')});
+hearts.forEach(h=>{if(!h.got)txt('♥',h.x,h.y+17,24,'#d83283')});
+rect(exit.x,exit.y,exit.w,exit.h,'#d85d96');rect(exit.x+6,exit.y+7,18,48,'#fff0f6');txt('EXIT',exit.x-3,exit.y-8,11,'#793d5d');
+drawBoy(player.x,player.y);
+if(mode==='intro'){rect(0,0,640,340,'#f5c2d8');txt('JAMIE',255,140,36,'#9f4774');txt('THE ADVENTURE OF US',150,180,20,'#fff0f6')}
+}
+function status(){$('world').textContent=`WORLD ${level+1} / 5`;$('hearts').textContent=`Hearts: ${collected}/3`;$('scene-name').textContent=levels[level].name}
+function resetLevel(){player={x:25,y:267,w:30,h:48,vx:0,vy:0,onGround:false};hearts=[{x:145,y:235,got:false},{x:310,y:183,got:false},{x:475,y:235,got:false}];collected=0;status()}
+function begin(){
+mode='platform';resetLevel();
+$('game-panel').innerHTML=`<div class="small">WORLD ${level+1} · PLATFORM CHALLENGE</div><h2 style="margin:0">Collect all 3 hearts!</h2><p style="margin:0">Jump onto the raised pink platforms. Collect every heart, then reach the exit on the right.</p>`;
+draw();if(!raf)raf=requestAnimationFrame(loop);
+}
+function physics(){
+const left=keys.ArrowLeft||keys.a||touch.left,right=keys.ArrowRight||keys.d||touch.right;
+player.vx=left?-3.4:right?3.4:0;player.x=Math.max(0,Math.min(610,player.x+player.vx));
+const previousBottom=player.y+player.h;player.vy=Math.min(player.vy+0.48,12);player.y+=player.vy;player.onGround=false;
+if(player.vy>=0){for(const p of platforms){const nowBottom=player.y+player.h,overlaps=player.x+player.w>p.x+2&&player.x<p.x+p.w-2;if(overlaps&&previousBottom<=p.y+2&&nowBottom>=p.y){player.y=p.y-player.h;player.vy=0;player.onGround=true}}}
+if(player.y>350){player.x=25;player.y=267;player.vy=0}
+hearts.forEach(h=>{if(!h.got&&player.x+player.w>h.x-8&&player.x<h.x+15&&player.y+player.h>h.y-12&&player.y<h.y+24){h.got=true;collected++;status()}});
+if(collected===3&&player.x+player.w>=exit.x){mode='question';cancelAnimationFrame(raf);raf=0;draw();showQuestion()}
+}
+function loop(){if(mode!=='platform'){raf=0;return}physics();draw();if(mode==='platform')raf=requestAnimationFrame(loop)}
+function jump(){if(mode==='platform'&&player.onGround){player.vy=-11.5;player.onGround=false}}
+function showQuestion(){
+const l=levels[level];mode='question';
+$('game-panel').innerHTML=`<div class="small">MEMORY ${level+1} OF 5</div><h2 style="margin:0">${l.q}</h2><p class="muted">${l.hint}</p><form id="answer-form" style="display:grid;gap:9px"><input id="answer" autocomplete="off" placeholder="Type your answer…" required><button class="primary" type="submit">UNLOCK MEMORY ♥</button><div id="feedback" class="muted" aria-live="polite"></div></form>`;
+$('answer-form').addEventListener('submit',e=>{
+e.preventDefault();const val=$('answer').value.trim();if(!val)return;
+const norm=val.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+if(l.answers&&!l.answers.includes(norm)){$('feedback').textContent='Not quite — try again!';return}
+mode='success';$('game-panel').innerHTML=`<div class="small">♥ MEMORY UNLOCKED ♥</div><h2 style="margin:0">${l.success}</h2>${level===3?`<p>Your answer: “${escapeText(val)}”</p>`:''}<button class="primary" id="next">NEXT WORLD →</button>`;
+$('next').onclick=()=>{level++;if(level>=5)finish();else begin()};
+});
+}
+function escapeText(s){return s.replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}
+function finish(){
+mode='finish';cancelAnimationFrame(raf);raf=0;
+$('world').textContent='COMPLETE ♥';$('scene-name').textContent='The End';$('hearts').textContent='5 memories unlocked';
+$('game-panel').innerHTML='<div class="small">YOU DID IT ♥</div><h2 style="margin:0">The Adventure of Us</h2><p style="margin:0">You collected every heart and unlocked all five memories. The end of the game, but one more chapter in your story.</p>';
+rect(0,0,640,340,'#f5c2d8');for(let i=0;i<25;i++)txt('♥',(i*97)%610,(i*43)%300+20,18,'#d85d96');txt('THE END ♥',230,145,32,'#9f4774');drawBoy(280,205);drawAlien(365,211);
+}
+function bindHold(id,prop){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();touch[prop]=true;try{b.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>touch[prop]=false))}
+bindHold('move-left','left');bindHold('move-right','right');$('jump-btn').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+function keyDown(e){if(e.target&&(['INPUT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable))return;if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();keys[e.key]=true;if(e.key===' '||e.key==='ArrowUp')jump()}
+function keyUp(e){keys[e.key]=false}
+window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
+$('start-game').onclick=()=>{level=0;begin()};draw();
+})();
+</script>
+</body>
+</html>
